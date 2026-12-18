@@ -1,10 +1,10 @@
 import {
-  CardFile, Shot, ensureWritable, filesFromList, groupShots, primaryFile, scanDirectory, supportsFolderAccess,
+  CardFile, RAW_EXTS, Shot, ensureWritable, filesFromList, groupShots, primaryFile, scanDirectory, supportsFolderAccess,
 } from '../lib/files';
 import { readShotMeta, readSidecarTags, EMPTY_META, PhotoMeta } from '../lib/metadata';
 import { clearPreviewCache, largePreview, thumbnailUrl } from '../lib/previews';
 import { buildStacks, formatEv, splitReason, StackSizeSetting, summaryLine } from '../lib/stacking';
-import { sidecarZip, writeMethod, writeShotTags } from '../lib/tagwriter';
+import { sidecarZip, writeShotTags } from '../lib/tagwriter';
 import { ColorLabel, Tags } from '../lib/xmp';
 import { dbGet, dbSet } from '../lib/db';
 import {
@@ -675,10 +675,11 @@ async function exportXmp() {
   });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-  const jpegOnly = items.filter((i) => !i.shot.raw && writeMethod(i.shot, { embedInJpeg: true }) === 'jpeg').length;
+  // Sidecars are named after the photo (DSC_0276.xmp), so ones exported from JPGs also
+  // match the RAW files of a RAW+JPG card.
   toast(
-    `${items.length} sidecar${items.length > 1 ? 's' : ''} exported. Copy them next to the RAW files before importing.` +
-      (jpegOnly ? ` Note: Lightroom ignores sidecars for JPEG-only shots (${jpegOnly}).` : ''),
+    `${items.length} sidecar${items.length > 1 ? 's' : ''} exported. Copy them next to the RAW files ` +
+      '(same names) before importing into Lightroom.',
   );
 }
 
@@ -937,6 +938,43 @@ function hideLoading() {
 
 const client = new ClientLink();
 
+/**
+ * Which files the "Choose photos" picker offers. On iPhone and iPad the picker copies
+ * every chosen file in full before the app sees it, so picking only the JPGs of a
+ * RAW+JPG card is much faster. Other files are greyed out in the picker.
+ * Opening a folder is not affected: there the app already reads the JPG and leaves
+ * the RAW alone, and tags still go next to the RAW.
+ */
+type PickType = 'jpg' | 'all' | 'raw';
+
+const PICK_ACCEPT: Record<PickType, string> = {
+  jpg: '.jpg,.jpeg,image/jpeg',
+  all: '',
+  raw: [...RAW_EXTS].map((e) => '.' + e).join(','),
+};
+
+function setupPickType(fileInput: HTMLInputElement) {
+  const saved = localStorage.getItem('cv.pickType') as PickType | null;
+  let current: PickType = saved && saved in PICK_ACCEPT ? saved : 'all';
+  const apply = () => {
+    if (PICK_ACCEPT[current]) fileInput.accept = PICK_ACCEPT[current];
+    else fileInput.removeAttribute('accept');
+    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-pick]')) {
+      const on = b.dataset.pick === current;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', String(on));
+    }
+  };
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-pick]')) {
+    b.addEventListener('click', () => {
+      current = b.dataset.pick as PickType;
+      localStorage.setItem('cv.pickType', current);
+      apply();
+    });
+  }
+  apply();
+}
+
 export async function startApp() {
   const hasFolderApi = supportsFolderAccess();
   for (const b of document.querySelectorAll<HTMLElement>('.open-folder')) b.hidden = !hasFolderApi;
@@ -946,6 +984,7 @@ export async function startApp() {
   const dirInput = $('#dir-input') as HTMLInputElement;
   for (const b of document.querySelectorAll('.open-folder')) b.addEventListener('click', pickFolder);
   for (const b of document.querySelectorAll('.open-files')) b.addEventListener('click', () => fileInput.click());
+  setupPickType(fileInput);
   for (const b of document.querySelectorAll('.open-dir')) b.addEventListener('click', () => dirInput.click());
   // webkitdirectory is not available on iPhone/iPad.
   const dirSupported = 'webkitdirectory' in dirInput && !/iPad|iPhone|iPod/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));

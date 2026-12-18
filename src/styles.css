@@ -52,6 +52,11 @@ kbd { background: var(--panel-2); border: 1px solid var(--line); border-radius: 
 .welcome-actions #reopen { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.25; padding: 6px 16px; }
 .reopen-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
 .reopen-name { font-weight: 500; }
+.pick-type { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 18px; }
+.pick-type .muted { margin-right: 4px; font-size: 13px; }
+.pick-type button { min-height: 32px; padding: 4px 12px; border-radius: 16px; font-size: 13px; }
+.pick-type button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.welcome-actions { margin-top: 12px !important; }
 .tips { color: var(--muted); line-height: 1.8; padding-left: 18px; }
 
 /* Top bar */
