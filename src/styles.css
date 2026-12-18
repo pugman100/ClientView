@@ -32,6 +32,8 @@ button:hover, select:hover { border-color: #555; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button.link { background: none; border: none; color: var(--accent); padding: 4px 6px; min-height: 0; }
 button.icon { padding: 6px 10px; }
+button.link.active { background: var(--accent); color: #fff; border-radius: 6px; padding: 4px 10px; }
+body.range-selecting .card { cursor: crosshair; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 kbd { background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 12px; }
 .muted { color: var(--muted); }
@@ -249,3 +251,31 @@ body.client-window #cw-img:not([src]) { display: none; }
   .cam { display: none; }
 }
 #loupe-img:not([src]) { display: none; }
+/* Keep the last row reachable above the selection bar (it wraps to several lines on phones). */
+body.has-selection #grid { padding-bottom: calc(220px + env(safe-area-inset-bottom)); scroll-padding-bottom: calc(220px + env(safe-area-inset-bottom)); }
+
+/* Phones: let the whole page scroll, keep the header compact and dock the selection bar. */
+@media (max-width: 700px) {
+  #app { height: auto; min-height: 100%; display: block; }
+  #grid { overflow: visible; }
+  .topbar { gap: 6px 8px; padding: 8px 10px; padding-top: max(8px, env(safe-area-inset-top)); }
+  .brand .logo { height: 28px; }
+  .topbar button, .topbar select { padding: 4px 8px; min-height: 32px; font-size: 13px; }
+  .field { font-size: 0; gap: 4px; }
+  .field select { font-size: 13px; }
+  .tools.right { margin-left: 0; }
+  .summary, .rangebar { padding: 6px 10px; font-size: 13px; }
+  #summary-note { display: none; }
+  .rangebar .field { font-size: 13px; }
+  input[type='datetime-local'] { font-size: 13px; min-height: 32px; }
+  #selbar {
+    left: 0; right: 0; bottom: 0; transform: none; max-width: none; border-radius: 12px 12px 0 0;
+    flex-wrap: nowrap; overflow-x: auto; gap: 10px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  }
+  #sel-count { white-space: nowrap; font-size: 13px; }
+  #selbar .star { font-size: 20px; }
+  #selbar .swatch { width: 26px; height: 26px; flex: none; }
+  #selbar button { white-space: nowrap; }
+  body.has-selection #grid { padding-bottom: calc(90px + env(safe-area-inset-bottom)); scroll-padding-bottom: 0; }
+  body.has-selection { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+}
