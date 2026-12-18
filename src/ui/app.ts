@@ -147,6 +147,7 @@ async function loadFiles(files: CardFile[], name: string, root: FileSystemDirect
         fNumber: meta.fNumber,
         orientation: meta.orientation,
         bracketFrame: meta.bracketFrame,
+        exposureTime: meta.exposureTime,
         shot,
         meta,
         tags,

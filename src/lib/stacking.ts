@@ -2,7 +2,9 @@
  * Bracket stacking.
  *
  * Frames are sorted by capture time. A new stack starts when any of these is true:
- *  1. more than 2 seconds have passed since the previous frame;
+ *  1. more than 2 seconds have passed since the previous frame ended (see allowedGapMs:
+ *     a long exposure counts from the end of the exposure, plus the camera's
+ *     long-exposure noise reduction);
  *  2. the focal length, aperture or orientation changes;
  *  3. the EV value repeats within the current stack (the exposure sequence restarted);
  *  4. the camera's bracket frame number does not increase, where it is present.
@@ -21,6 +23,8 @@ export interface StackFrame {
   focalLength: number | null;
   fNumber: number | null;
   orientation: number | null;
+  /** Shutter time in seconds (ExposureTime), when known. */
+  exposureTime?: number | null;
   /** Camera bracket frame number where the camera writes one. */
   bracketFrame?: number | null;
 }
@@ -58,6 +62,21 @@ export interface StackResult<F extends StackFrame = StackFrame> {
 }
 
 export const MAX_GAP_MS = 2000;
+/** From this shutter time up, cameras may run long-exposure noise reduction. */
+export const LONG_EXPOSURE_S = 1;
+
+/**
+ * Longest allowed pause between the capture time of `prev` and of the next frame.
+ * Capture time is when the exposure starts, so the gap is counted from the end of the
+ * exposure. From 1 s up, cameras with long-exposure noise reduction then take a dark
+ * frame as long as the exposure itself before the next shot, so that time is allowed too.
+ */
+export function allowedGapMs(prev: StackFrame): number {
+  const t = prev.exposureTime;
+  if (t == null || !(t > 0)) return MAX_GAP_MS;
+  const exposureMs = t * 1000;
+  return MAX_GAP_MS + (t >= LONG_EXPOSURE_S ? 2 * exposureMs : exposureMs);
+}
 const EV_EPSILON = 0.01;
 
 function sameNumber(a: number | null | undefined, b: number | null | undefined, eps = 0.001): boolean {
@@ -80,7 +99,7 @@ export function startsNewStack(current: StackFrame[], next: StackFrame): boolean
 
   // 1. time gap (unknown time never joins a stack)
   if (prev.time == null || next.time == null) return true;
-  if (next.time - prev.time > MAX_GAP_MS) return true;
+  if (next.time - prev.time > allowedGapMs(prev)) return true;
 
   // 2. camera settings change
   if (!sameNumber(prev.focalLength, next.focalLength)) return true;

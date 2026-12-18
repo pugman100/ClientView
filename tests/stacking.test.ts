@@ -42,6 +42,33 @@ describe('grouping rules', () => {
     expect(groupFrames([a, b, c]).map((g) => g.length)).toEqual([2, 1]);
   });
 
+  it('counts the gap from the end of a long exposure', () => {
+    // A 5-frame bracket at 1/4 s ... 4 s: each frame starts when the previous one has ended.
+    const shutter = [0.25, 0.5, 1, 2, 4];
+    let t = 0;
+    const frames = shutter.map((s, i) => {
+      const f = frame(t, i - 2, { exposureTime: s });
+      t += s * 1000 + 500; // exposure + 0.5 s
+      return f;
+    });
+    expect(groupFrames(frames).map((g) => g.length)).toEqual([5]);
+  });
+
+  it('allows for long-exposure noise reduction', () => {
+    // 8 s exposure, then 8 s dark frame, then the next exposure 1 s later.
+    const a = frame(0, 2, { exposureTime: 8 });
+    const b = frame(17_000, 0, { exposureTime: 0.5 });
+    expect(groupFrames([a, b]).length).toBe(1);
+    // ...but a real pause after that still starts a new stack.
+    const c = frame(20_000, 0, { exposureTime: 8 });
+    expect(groupFrames([a, c]).length).toBe(2);
+  });
+
+  it('keeps the plain 2-second rule for short or unknown shutter times', () => {
+    expect(groupFrames([frame(0, -1, { exposureTime: 1 / 125 }), frame(2100, 0)]).length).toBe(2);
+    expect(groupFrames([frame(0, -1, { exposureTime: null }), frame(2100, 0)]).length).toBe(2);
+  });
+
   it('starts a new stack when focal length, aperture or orientation changes', () => {
     expect(groupFrames([frame(0, -1), frame(300, 0, { focalLength: 35 })]).length).toBe(2);
     expect(groupFrames([frame(0, -1), frame(300, 0, { fNumber: 11 })]).length).toBe(2);
