@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  autoStackSize, buildStacks, formatEv, groupFrames, pickCover, StackFrame, summaryLine,
+  autoStackSize, buildStacks, formatEv, groupFrames, pickCover, splitReason, StackFrame, summaryLine,
 } from '../src/lib/stacking';
 
 let counter = 0;
@@ -93,6 +93,21 @@ describe('grouping rules', () => {
   it('never stacks frames with unknown time or EV', () => {
     expect(groupFrames([frame(0, 0), { ...frame(100, 1), time: null }]).length).toBe(2);
     expect(groupFrames([frame(0, null), frame(100, null)]).length).toBe(2);
+  });
+});
+
+describe('why a frame was not stacked', () => {
+  it('explains each rule in plain words', () => {
+    const a = frame(0, -1, { exposureTime: 0.5 });
+    expect(splitReason([a], frame(400, 0))).toBe(null);
+    expect(splitReason([a], { ...frame(300, 0), time: null })?.kind).toBe('no-time');
+    expect(splitReason([a], frame(300, null))?.text).toBe('No exposure compensation in the file');
+    expect(splitReason([a], frame(300, 0, { focalLength: 35 }))?.text).toBe('Focal length changed (24 → 35 mm)');
+    expect(splitReason([a], frame(300, 0, { fNumber: 11 }))?.text).toBe('Aperture changed (f/8 → f/11)');
+    const gap = splitReason([a], frame(4000, 0))!;
+    expect(gap.kind).toBe('gap');
+    expect(gap.text).toBe('3.5 s after the previous frame ended');
+    expect(splitReason([a], frame(300, -1))?.kind).toBe('ev-repeat');
   });
 });
 
