@@ -87,6 +87,7 @@ input[type='datetime-local'] {
   border-radius: 6px; padding: 4px 8px; min-height: 34px; color-scheme: dark;
 }
 .when { font-size: 12px; font-variant-numeric: tabular-nums; }
+.why { font-size: 12px; color: #f0c36b; }
 
 /* Grid */
 #grid {
