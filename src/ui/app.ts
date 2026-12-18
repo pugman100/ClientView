@@ -433,7 +433,38 @@ async function chooseIrregular(id: string, choice: 'keep' | 'split') {
 // Selection
 // ---------------------------------------------------------------------------------------
 
+/**
+ * "Select range" for touch screens, where there is no Shift-click:
+ * tap the button, tap the first image, then tap the last image.
+ */
+let rangeStep: 'off' | 'first' | 'last' = 'off';
+
+function setRangeStep(step: typeof rangeStep) {
+  rangeStep = step;
+  const b = $('#range-select');
+  b.classList.toggle('active', step !== 'off');
+  b.textContent = step === 'first' ? 'Tap the first image…' : step === 'last' ? 'Now tap the last image…' : 'Select range';
+  document.body.classList.toggle('range-selecting', step !== 'off');
+}
+
 function onCardClick(id: string, e: MouseEvent) {
+  if (rangeStep === 'first') {
+    state.selection.add(id);
+    state.anchor = id;
+    setRangeStep('last');
+    setFocus(id, false);
+    refreshCards();
+    renderSelectionBar();
+    return;
+  }
+  if (rangeStep === 'last' && state.anchor) {
+    selectRange(state.anchor, id, true);
+    setRangeStep('off');
+    setFocus(id, false);
+    refreshCards();
+    renderSelectionBar();
+    return;
+  }
   const multi = e.metaKey || e.ctrlKey;
   if (e.shiftKey && state.anchor) selectRange(state.anchor, id, multi);
   else if (multi) {
@@ -465,6 +496,7 @@ function selectAll() {
 }
 
 function clearSelection() {
+  if (rangeStep !== 'off') setRangeStep('off');
   state.selection.clear();
   refreshCards();
   renderSelectionBar();
@@ -494,6 +526,7 @@ function renderSelectionBar() {
   const bar = $('#selbar');
   const n = state.selection.size;
   bar.hidden = n === 0;
+  document.body.classList.toggle('has-selection', n > 0);
   if (!n) return;
   $('#sel-count').textContent = `${n} ${n === 1 ? 'image' : 'images'} selected`;
   const chosen = state.visible.filter((s) => state.selection.has(s.id));
@@ -952,6 +985,7 @@ export async function startApp() {
   $('#range-reset').addEventListener('click', showAllTimes);
   $('#show-only-selected').addEventListener('click', showOnlySelected);
   $('#select-all').addEventListener('click', selectAll);
+  $('#range-select').addEventListener('click', () => setRangeStep(rangeStep === 'off' ? 'first' : 'off'));
   $('#clear-selection').addEventListener('click', clearSelection);
   $('#export-xmp').addEventListener('click', exportXmp);
   $('#present').addEventListener('click', togglePresent);
