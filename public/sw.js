@@ -1,6 +1,6 @@
 // ClientView service worker: makes the app installable and usable offline.
 // Pages are fetched network-first (so updates arrive), other app files cache-first.
-const CACHE = 'clientview-v1';
+const CACHE = 'clientview-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -17,7 +17,10 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  // Always ask the network for the version check.
+  if (url.pathname.endsWith('/version.json')) return;
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req)
