@@ -65,7 +65,10 @@ large preview elsewhere and may show no preview unless shot RAW+JPEG.
 
 Files are sorted by capture time (`DateTimeOriginal` + `SubSecTimeOriginal`). A new stack starts when:
 
-1. more than 2 seconds have passed since the previous frame;
+1. more than 2 seconds have passed since the previous frame ended. Capture time is when the
+   exposure starts, so the 2 seconds count from the end of the previous exposure
+   (`ExposureTime`); from 1 s up, the same time again is allowed for the camera's long-exposure
+   noise reduction. A 4 s frame therefore allows up to 2 + 4 + 4 = 10 s before the next frame;
 2. the focal length, aperture or orientation changes;
 3. the EV value (`ExposureCompensation`) repeats within the stack;
 4. the camera's bracket frame number does not increase, where it is present (not read from
