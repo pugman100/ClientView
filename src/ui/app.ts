@@ -3,7 +3,7 @@ import {
 } from '../lib/files';
 import { readShotMeta, readSidecarTags, EMPTY_META, PhotoMeta } from '../lib/metadata';
 import { clearPreviewCache, largePreview, thumbnailUrl } from '../lib/previews';
-import { buildStacks, formatEv, StackSizeSetting, summaryLine } from '../lib/stacking';
+import { buildStacks, formatEv, splitReason, StackSizeSetting, summaryLine } from '../lib/stacking';
 import { sidecarZip, writeShotTags } from '../lib/tagwriter';
 import { ColorLabel, Tags } from '../lib/xmp';
 import { dbGet, dbSet } from '../lib/db';
@@ -316,6 +316,27 @@ function starsEl(rating: number, interactive: boolean, onSet?: (r: number) => vo
   return wrap;
 }
 
+/**
+ * Why this image did not join the stack before it, when that is worth showing: missing
+ * camera data, a settings change, or a pause of up to 10 s. Longer breaks between shots and a
+ * new bracket starting (EV repeats) are not shown.
+ */
+function whyNotStacked(s: PhotoStack): HTMLElement | null {
+  if (state.setting === 'none' || !state.result) return null;
+  const all = state.result.stacks;
+  const i = all.indexOf(s);
+  if (i <= 0) {
+    // Even the first image: say so when it can never be stacked.
+    if (s.frames[0].time == null) return h('div', { class: 'why' }, 'Not stacked: no capture time in the file');
+    if (s.frames[0].ev == null) return h('div', { class: 'why' }, 'Not stacked: no exposure compensation in the file');
+    return null;
+  }
+  const r = splitReason(all[i - 1].frames, s.frames[0]);
+  if (!r || r.kind === 'ev-repeat' || r.kind === 'orientation' && s.frames.length > 1) return null;
+  if (r.kind === 'gap' && (r.seconds ?? 0) > 10) return null; // an ordinary pause between shots
+  return h('div', { class: 'why', title: 'Why this did not join the stack before it' }, `Not stacked with ${all[i - 1].number}: ${r.text}`);
+}
+
 function buildCard(s: PhotoStack): HTMLElement {
   const img = h('img', { alt: '', draggable: 'false' });
   const thumb = h('div', { class: 'thumb' }, img);
@@ -344,6 +365,7 @@ function buildCard(s: PhotoStack): HTMLElement {
       h('span', { class: 'label-dot' })),
     h('div', { class: 'when' }, formatCaptureTime(s.frames[0].time)),
     h('div', { class: 'cam' }, cameraLine(s)),
+    whyNotStacked(s),
     h('div', { class: 'tagrow' }),
   );
   if (s.irregular) {

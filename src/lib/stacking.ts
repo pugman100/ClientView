@@ -92,29 +92,62 @@ export function compareFrames(a: StackFrame, b: StackFrame): number {
   return a.name.localeCompare(b.name, undefined, { numeric: true });
 }
 
-/** Should `next` start a new stack, given the stack built so far? */
-export function startsNewStack(current: StackFrame[], next: StackFrame): boolean {
-  if (current.length === 0) return false;
+export type SplitKind = 'no-time' | 'gap' | 'focal' | 'aperture' | 'orientation' | 'no-ev' | 'ev-repeat' | 'bracket';
+
+export interface SplitReason {
+  kind: SplitKind;
+  /** Plain-language explanation, shown on the image so the photographer can see why. */
+  text: string;
+  /** For 'gap': seconds between the end of the previous exposure and this frame. */
+  seconds?: number;
+}
+
+const fmtNum = (n: number | null | undefined) => (n == null ? '?' : String(Math.round(n * 10) / 10));
+
+/** Why `next` does not join the stack built so far, or null when it joins. */
+export function splitReason(current: StackFrame[], next: StackFrame): SplitReason | null {
+  if (current.length === 0) return null;
   const prev = current[current.length - 1];
 
   // 1. time gap (unknown time never joins a stack)
-  if (prev.time == null || next.time == null) return true;
-  if (next.time - prev.time > allowedGapMs(prev)) return true;
+  if (prev.time == null || next.time == null) {
+    return { kind: 'no-time', text: 'No capture time in the file' };
+  }
+  if (next.time - prev.time > allowedGapMs(prev)) {
+    const ended = prev.time + (prev.exposureTime ?? 0) * 1000;
+    const seconds = Math.max(0, (next.time - ended) / 1000);
+    return { kind: 'gap', seconds, text: `${seconds.toFixed(1)} s after the previous frame ended` };
+  }
 
   // 2. camera settings change
-  if (!sameNumber(prev.focalLength, next.focalLength)) return true;
-  if (!sameNumber(prev.fNumber, next.fNumber)) return true;
-  if ((prev.orientation ?? 1) !== (next.orientation ?? 1)) return true;
+  if (!sameNumber(prev.focalLength, next.focalLength)) {
+    return { kind: 'focal', text: `Focal length changed (${fmtNum(prev.focalLength)} → ${fmtNum(next.focalLength)} mm)` };
+  }
+  if (!sameNumber(prev.fNumber, next.fNumber)) {
+    return { kind: 'aperture', text: `Aperture changed (f/${fmtNum(prev.fNumber)} → f/${fmtNum(next.fNumber)})` };
+  }
+  if ((prev.orientation ?? 1) !== (next.orientation ?? 1)) {
+    return { kind: 'orientation', text: 'Orientation changed' };
+  }
 
   // 3. EV repeats within the stack. Without EV data we cannot tell frames apart: no stacking.
-  if (next.ev == null || prev.ev == null) return true;
-  if (current.some((f) => f.ev != null && Math.abs(f.ev - next.ev!) < EV_EPSILON)) return true;
+  if (next.ev == null || prev.ev == null) {
+    return { kind: 'no-ev', text: 'No exposure compensation in the file' };
+  }
+  if (current.some((f) => f.ev != null && Math.abs(f.ev - next.ev!) < EV_EPSILON)) {
+    return { kind: 'ev-repeat', text: `EV ${formatEv(next.ev)} is already in the previous stack` };
+  }
 
   // 4. bracket frame number must increase where present
   if (prev.bracketFrame != null && next.bracketFrame != null && next.bracketFrame <= prev.bracketFrame) {
-    return true;
+    return { kind: 'bracket', text: 'Bracket frame number restarted' };
   }
-  return false;
+  return null;
+}
+
+/** Should `next` start a new stack, given the stack built so far? */
+export function startsNewStack(current: StackFrame[], next: StackFrame): boolean {
+  return splitReason(current, next) !== null;
 }
 
 /** Group sorted frames into raw groups using the rules above. */
