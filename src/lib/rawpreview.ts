@@ -7,6 +7,9 @@ import { ByteSource, TiffReader, num, str, subSource } from './tiff';
 export interface JpegRange {
   offset: number;
   length: number;
+  /** Pixel size, read from the JPEG header when it is found in the first bytes. */
+  width?: number;
+  height?: number;
 }
 
 const MIN_PREVIEW = 4 * 1024;
@@ -33,9 +36,52 @@ export function isDisplayableJpeg(head: Uint8Array): boolean {
   return true;
 }
 
+/** Width and height from a JPEG's SOF marker, if it is within `head`. */
+export function jpegDimensions(head: Uint8Array): { width: number; height: number } | null {
+  if (head.length < 4 || head[0] !== 0xff || head[1] !== 0xd8) return null;
+  let p = 2;
+  while (p + 9 <= head.length) {
+    if (head[p] !== 0xff) return null;
+    const m = head[p + 1];
+    if (m === 0xff) {
+      p++;
+      continue;
+    }
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+      const height = (head[p + 5] << 8) | head[p + 6];
+      const width = (head[p + 7] << 8) | head[p + 8];
+      return width && height ? { width, height } : null;
+    }
+    if (m === 0xda || m === 0xd9) return null;
+    p += 2 + ((head[p + 2] << 8) | head[p + 3]);
+  }
+  return null;
+}
+
 async function checkCandidate(src: ByteSource, r: JpegRange): Promise<boolean> {
   if (r.length < MIN_PREVIEW || r.offset <= 0 || r.offset + r.length > src.size + 16) return false;
-  return isDisplayableJpeg(await src.read(r.offset, 64 * 1024));
+  const head = await src.read(r.offset, 64 * 1024);
+  if (!isDisplayableJpeg(head)) return false;
+  const dims = jpegDimensions(head);
+  if (dims) {
+    r.width = dims.width;
+    r.height = dims.height;
+  }
+  return true;
+}
+
+/**
+ * The preview to use for a given display size: the smallest one whose long side is at
+ * least `minSide` pixels, else the largest. Some cameras (Nikon, Pentax, DNG) embed a
+ * full-resolution JPEG; decoding a 45 MP preview for a thumbnail is slow and can run a
+ * phone out of memory, so a smaller embedded preview is used whenever one is big enough.
+ */
+export function choosePreview(previews: JpegRange[], minSide: number): JpegRange | null {
+  if (!previews.length) return null;
+  const side = (r: JpegRange) => Math.max(r.width ?? 0, r.height ?? 0);
+  const bySize = [...previews].sort((a, b) => a.length - b.length);
+  const fits = bySize.find((r) => side(r) >= minSide);
+  return fits ?? bySize[bySize.length - 1];
 }
 
 /** JPEG previews in a TIFF based RAW (NEF, NRW, ARW, SR2, CR2, DNG, PEF ...). */

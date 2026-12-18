@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import exifr from 'exifr';
-import { cr3Exif, findPreviews, isDisplayableJpeg, jpegOrientation } from '../src/lib/rawpreview';
+import { choosePreview, cr3Exif, findPreviews, isDisplayableJpeg, jpegDimensions, jpegOrientation } from '../src/lib/rawpreview';
 import { bytesSource } from '../src/lib/tiff';
 import { fromExifr, parseExifDate } from '../src/lib/metadata';
 import { ascii, box, buildTiff, concat, fixture, losslessJpeg } from './helpers';
@@ -92,7 +92,23 @@ describe('RAW previews', () => {
     new DataView(header.buffer).setUint32(84, 160);
     new DataView(header.buffer).setUint32(88, preview.length);
     const file = concat(header, preview, new Uint8Array(500));
-    expect(await findPreviews(bytesSource(file))).toEqual([{ offset: 160, length: preview.length }]);
+    expect(await findPreviews(bytesSource(file))).toEqual([{ offset: 160, length: preview.length, width: 160, height: 120 }]);
+  });
+
+  it('reads the pixel size of a preview', () => {
+    expect(jpegDimensions(preview)).toEqual({ width: 160, height: 120 });
+    expect(jpegDimensions(new Uint8Array([1, 2, 3]))).toBe(null);
+  });
+
+  it('uses the smallest preview that is big enough, not the full-size one', () => {
+    const thumb = { offset: 1, length: 8_000, width: 160, height: 120 };
+    const mid = { offset: 2, length: 300_000, width: 1620, height: 1080 };
+    const full = { offset: 3, length: 9_000_000, width: 8256, height: 5504 };
+    expect(choosePreview([full, thumb, mid], 600)).toBe(mid);
+    expect(choosePreview([full, thumb, mid], 1900)).toBe(full);
+    // Nikon-style: only a tiny thumbnail and a full-size JPEG.
+    expect(choosePreview([full, thumb], 600)).toBe(full);
+    expect(choosePreview([], 600)).toBe(null);
   });
 
   it('tells displayable JPEGs from lossless RAW data', () => {
