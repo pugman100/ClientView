@@ -1,8 +1,8 @@
 :root {
-  --bg: #141414;
-  --panel: #1e1e1e;
-  --panel-2: #262626;
-  --line: #333;
+  --bg: #2b2b2b;
+  --panel: #333333;
+  --panel-2: #3d3d3d;
+  --line: #4a4a4a;
   --text: #e8e8e8;
   --muted: #9a9a9a;
   --accent: #4ea1ff;
@@ -14,11 +14,13 @@
   --purple: #8e4ec6;
   --thumb: 220px;
   color-scheme: dark;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-family: var(--sans);
   font-size: 14px;
 }
 
 * { box-sizing: border-box; }
+html, body, button, select, input, dialog, kbd, code { font-family: var(--sans); }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
 body { -webkit-tap-highlight-color: transparent; }
@@ -39,7 +41,10 @@ kbd { background: var(--panel-2); border: 1px solid var(--line); border-radius: 
 /* Welcome */
 #welcome { min-height: 100%; display: grid; place-items: center; padding: 24px; }
 .welcome-box { max-width: 560px; }
-.welcome-box h1 { display: flex; align-items: center; gap: 12px; font-weight: 600; margin: 0 0 8px; }
+.welcome-box h1 { font-weight: 500; margin: 0 0 8px; letter-spacing: 0.02em; }
+.logo-large { display: block; width: min(360px, 80vw); height: auto; margin-bottom: 28px; }
+.brand .logo { height: 36px; width: auto; display: block; }
+#card-name { color: var(--muted); font-weight: 500; }
 .welcome-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0; }
 .welcome-actions button { min-height: 44px; padding: 8px 18px; }
 .tips { color: var(--muted); line-height: 1.8; padding-left: 18px; }
@@ -78,9 +83,9 @@ kbd { background: var(--panel-2); border: 1px solid var(--line); border-radius: 
   display: flex; flex-direction: column; gap: 6px; min-width: 0;
 }
 .card.focused { border-color: #555; }
-.card.selected { border-color: var(--accent); background: #1d2a3a; }
+.card.selected { border-color: var(--accent); background: #2f3d4f; }
 .thumb {
-  position: relative; aspect-ratio: 3 / 2; background: #0c0c0c; border-radius: 4px; overflow: hidden;
+  position: relative; aspect-ratio: 3 / 2; background: #1f1f1f; border-radius: 4px; overflow: hidden;
   display: grid; place-items: center;
 }
 .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
@@ -144,7 +149,7 @@ button.star { padding: 2px; }
 #selbar .star { font-size: 22px; }
 
 /* Loupe */
-#loupe { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; z-index: 10; }
+#loupe { position: fixed; inset: 0; background: #1c1c1c; display: flex; flex-direction: column; z-index: 10; }
 .loupe-bar, .loupe-tools {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 8px 14px; background: var(--panel);
 }
@@ -206,7 +211,7 @@ dialog h2 { margin-top: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
 #toast {
   position: fixed; left: 50%; transform: translateX(-50%); top: calc(16px + env(safe-area-inset-top));
-  background: #333; padding: 10px 16px; border-radius: 8px; z-index: 40; max-width: 90%;
+  background: #4a4a4a; padding: 10px 16px; border-radius: 8px; z-index: 40; max-width: 90%;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
 }
 
