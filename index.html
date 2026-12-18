@@ -20,10 +20,10 @@
         <h1>ClientView</h1>
         <p>Browse photos straight from the camera card. Nothing is imported or copied.</p>
         <div class="welcome-actions">
-          <button class="primary open-folder">Open card or folder</button>
+          <button class="primary open-files">Choose photos</button>
+          <button class="open-folder">Open card or folder</button>
           <button id="reopen" hidden></button>
           <button class="open-dir">Open folder (read only)</button>
-          <button class="open-files">Choose photos</button>
         </div>
         <p id="no-folder-api" class="note" hidden>
           This browser can read the card but cannot write to it. Ratings and labels are kept on this
@@ -42,9 +42,9 @@
       <header class="topbar">
         <div class="brand"><img class="logo" src="./logo-dark.png" alt="Pugsley Photography" /> <span id="card-name"></span></div>
         <div class="tools">
+          <button class="open-files" title="Choose photos">Photos…</button>
           <button class="open-folder" title="Open another card or folder">Open…</button>
           <button class="open-dir" title="Open another folder">Open…</button>
-          <button class="open-files" title="Choose photos">Photos…</button>
           <label class="field">Stacks
             <select id="stack-size">
               <option value="auto">Automatic</option>
