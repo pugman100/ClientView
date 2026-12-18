@@ -7,6 +7,9 @@ import { buildStacks, formatEv, StackSizeSetting, summaryLine } from '../lib/sta
 import { sidecarZip, writeMethod, writeShotTags } from '../lib/tagwriter';
 import { ColorLabel, Tags } from '../lib/xmp';
 import { dbGet, dbSet } from '../lib/db';
+import {
+  formatCaptureTime, formatSession, fromInputValue, Session, splitSessions, toInputValue,
+} from '../lib/timerange';
 import { AppState, Photo, PhotoStack, state, stackTags } from './state';
 import { ClientLink } from './client';
 
@@ -175,7 +178,68 @@ function matchesFilter(s: PhotoStack): boolean {
   if (t.rating < f.minRating) return false;
   if (f.label === 'none' && t.label) return false;
   if (f.label && f.label !== 'none' && t.label !== f.label) return false;
+  if (f.onlyIds && !f.onlyIds.has(s.id)) return false;
+  if (f.from != null || f.to != null) {
+    const time = s.frames[0].time;
+    if (time == null) return false;
+    if (f.from != null && time < f.from) return false;
+    // "To" is shown to the second: include everything within that second.
+    if (f.to != null && time >= f.to + 1000) return false;
+  }
   return true;
+}
+
+/** Jobs on the card: runs of shooting separated by breaks of more than 20 minutes. */
+let sessions: Session[] = [];
+
+function renderRangeBar() {
+  const r = state.result!;
+  const stacks = r.stacks;
+  sessions = splitSessions(stacks.map((s) => s.frames[0].time));
+  const wrap = $('#sessions');
+  wrap.replaceChildren();
+  const f = state.filter;
+  if (sessions.length > 1) {
+    for (const ses of sessions) {
+      let files = 0;
+      for (let i = ses.first; i <= ses.last; i++) files += stacks[i].frames.length;
+      const on = f.from === ses.start - (ses.start % 1000) && f.to === ses.end - (ses.end % 1000) && !f.onlyIds;
+      const b = h('button', { class: `chip ${on ? 'on' : ''}`, title: 'Show only this job' },
+        `${formatSession(ses)} · ${files} ${files === 1 ? 'file' : 'files'}`);
+      b.addEventListener('click', () => setRange(ses.start, ses.end));
+      wrap.append(b);
+    }
+  }
+  $('#jobs-label').hidden = sessions.length < 2;
+  const from = $('#range-from') as HTMLInputElement;
+  const to = $('#range-to') as HTMLInputElement;
+  const times = stacks.map((s) => s.frames[0].time).filter((t): t is number => t != null);
+  if (times.length) {
+    from.min = to.min = toInputValue(Math.min(...times));
+    from.max = to.max = toInputValue(Math.max(...times));
+  }
+  from.value = f.from != null ? toInputValue(f.from) : '';
+  to.value = f.to != null ? toInputValue(f.to) : '';
+  $('#range-reset').hidden = f.from == null && f.to == null && !f.onlyIds;
+}
+
+function setRange(from: number | null, to: number | null) {
+  state.filter.from = from == null ? null : from - (from % 1000);
+  state.filter.to = to == null ? null : to - (to % 1000);
+  state.filter.onlyIds = null;
+  applyFilter();
+}
+
+function showOnlySelected() {
+  if (!state.selection.size) return;
+  state.filter.onlyIds = new Set(state.selection);
+  applyFilter();
+}
+
+function showAllTimes() {
+  state.filter.from = state.filter.to = null;
+  state.filter.onlyIds = null;
+  applyFilter();
 }
 
 function applyFilter() {
@@ -185,6 +249,7 @@ function applyFilter() {
   for (const id of [...state.selection]) if (!ids.has(id)) state.selection.delete(id);
   if (state.focus && !ids.has(state.focus)) state.focus = null;
   renderSummary();
+  renderRangeBar();
   renderGrid();
   renderSelectionBar();
 }
@@ -195,7 +260,10 @@ function renderSummary() {
   $('#summary-note').textContent =
     state.setting === 'none' ? '' : 'Grouped automatically by capture time, exposure and camera settings.';
   const hidden = r.stacks.length - state.visible.length;
-  $('#filter-note').textContent = hidden > 0 ? `${state.visible.length} shown · ${hidden} hidden by filter` : '';
+  const files = state.visible.reduce((n, s) => n + s.frames.length, 0);
+  $('#filter-note').textContent = hidden > 0
+    ? `Showing ${state.visible.length} ${state.visible.length === 1 ? 'image' : 'images'} (${files} files) · ${hidden} hidden`
+    : '';
 }
 
 let observer: IntersectionObserver | null = null;
@@ -267,6 +335,7 @@ function buildCard(s: PhotoStack): HTMLElement {
       h('span', { class: 'num' }, String(s.number)),
       h('span', { class: 'name', title: s.cover.name }, s.cover.shot.base),
       h('span', { class: 'label-dot' })),
+    h('div', { class: 'when' }, formatCaptureTime(s.frames[0].time)),
     h('div', { class: 'cam' }, cameraLine(s)),
     h('div', { class: 'tagrow' }),
   );
@@ -840,6 +909,7 @@ export async function startApp() {
     state.setting = parseSetting(sizeSel.value);
     localStorage.setItem('cv.setting', sizeSel.value);
     state.selection.clear();
+    state.filter.onlyIds = null;
     if (state.result) restack();
   });
 
@@ -847,6 +917,7 @@ export async function startApp() {
   const labelSel = $('#filter-label') as HTMLSelectElement;
   const onFilter = () => {
     state.filter = {
+      ...state.filter,
       minRating: Number(ratingSel.value),
       label: (labelSel.value || null) as ColorLabel | 'none' | null,
     };
@@ -855,6 +926,16 @@ export async function startApp() {
   ratingSel.addEventListener('change', onFilter);
   labelSel.addEventListener('change', onFilter);
 
+  const fromIn = $('#range-from') as HTMLInputElement;
+  const toIn = $('#range-to') as HTMLInputElement;
+  const onRange = () => {
+    if (!state.result) return;
+    setRange(fromInputValue(fromIn.value), fromInputValue(toIn.value));
+  };
+  fromIn.addEventListener('change', onRange);
+  toIn.addEventListener('change', onRange);
+  $('#range-reset').addEventListener('click', showAllTimes);
+  $('#show-only-selected').addEventListener('click', showOnlySelected);
   $('#select-all').addEventListener('click', selectAll);
   $('#clear-selection').addEventListener('click', clearSelection);
   $('#export-xmp').addEventListener('click', exportXmp);
