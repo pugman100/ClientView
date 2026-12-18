@@ -61,8 +61,14 @@ async function pickFolder() {
       return;
     }
   }
-  await dbSet('lastFolder', root);
+  await rememberFolder(root);
   await openFolder(root, true);
+}
+
+/** Remember the folder for "Last opened" on the start screen (Chrome and Edge only). */
+async function rememberFolder(root: FileSystemDirectoryHandle) {
+  await dbSet('lastFolder', root);
+  await dbSet('lastFolderAt', Date.now());
 }
 
 async function reopenLast() {
@@ -894,9 +900,17 @@ export async function startApp() {
   if (hasFolderApi) {
     const last = await dbGet<FileSystemDirectoryHandle>('lastFolder');
     if (last) {
+      const at = await dbGet<number>('lastFolderAt');
+      const when = at
+        ? new Date(at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+        : null;
       const b = $('#reopen');
       b.hidden = false;
-      b.textContent = `Reopen “${last.name}”`;
+      b.replaceChildren(
+        h('span', { class: 'reopen-label' }, 'Last opened folder'),
+        h('span', { class: 'reopen-name' }, `${last.name}${when ? ' · ' + when : ''}`),
+      );
+      b.title = 'Open the folder you opened last time again. The card must be connected.';
       b.addEventListener('click', reopenLast);
     }
   }
@@ -983,7 +997,7 @@ export async function startApp() {
     if (getHandle) {
       const handle = await getHandle.call(items[0]);
       if (handle?.kind === 'directory') {
-        await dbSet('lastFolder', handle);
+        await rememberFolder(handle as FileSystemDirectoryHandle);
         return openFolder(handle as FileSystemDirectoryHandle, true);
       }
     }
