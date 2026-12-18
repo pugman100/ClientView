@@ -279,3 +279,11 @@ body.has-selection #grid { padding-bottom: calc(220px + env(safe-area-inset-bott
   body.has-selection #grid { padding-bottom: calc(90px + env(safe-area-inset-bottom)); scroll-padding-bottom: 0; }
   body.has-selection { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 }
+
+/* "A new version is available" */
+#update-banner {
+  position: fixed; left: 50%; transform: translateX(-50%); top: calc(12px + env(safe-area-inset-top));
+  display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 16px; z-index: 50;
+  background: var(--panel-2); border: 1px solid var(--accent); border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); max-width: calc(100% - 24px);
+}
