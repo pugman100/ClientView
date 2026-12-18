@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#141414" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="description" content="Browse, stack and rate photos straight from a camera card, and show them to your client." />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <title>ClientView</title>
+  </head>
+  <body>
+    <section id="welcome">
+      <div class="welcome-box">
+        <h1><img src="./icons/icon.svg" alt="" width="40" height="40" /> ClientView</h1>
+        <p>Browse photos straight from the camera card. Nothing is imported or copied.</p>
+        <div class="welcome-actions">
+          <button class="primary open-folder">Open card or folder</button>
+          <button id="reopen" hidden></button>
+          <button class="open-dir">Open folder (read only)</button>
+          <button class="open-files">Choose photos</button>
+        </div>
+        <p id="no-folder-api" class="note" hidden>
+          This browser can read the card but cannot write to it. Ratings and labels are kept on this
+          device; use <b>Export XMP</b> to take them to Lightroom. For writing tags straight to the card, use
+          Chrome or Edge on a computer or Android.
+        </p>
+        <ul class="tips">
+          <li>Bracketed exposures are stacked automatically, with the 0 EV frame on top.</li>
+          <li>Keys: <kbd>1</kbd>–<kbd>5</kbd> stars, <kbd>0</kbd> clear, <kbd>6</kbd>–<kbd>9</kbd> red, yellow, green, blue. Double-click opens large, <kbd>F</kbd> presents full screen.</li>
+          <li>Tags are written as XMP that Lightroom reads on import.</li>
+        </ul>
+      </div>
+    </section>
+
+    <div id="app" hidden>
+      <header class="topbar">
+        <div class="brand"><img src="./icons/icon.svg" alt="" width="22" height="22" /> <span id="card-name"></span></div>
+        <div class="tools">
+          <button class="open-folder" title="Open another card or folder">Open…</button>
+          <button class="open-dir" title="Open another folder">Open…</button>
+          <button class="open-files" title="Choose photos">Photos…</button>
+          <label class="field">Stacks
+            <select id="stack-size">
+              <option value="auto">Automatic</option>
+              <option value="3">3 frames</option>
+              <option value="5">5 frames</option>
+              <option value="7">7 frames</option>
+              <option value="none">No grouping</option>
+            </select>
+          </label>
+          <label class="field">Show
+            <select id="filter-rating">
+              <option value="0">All ratings</option>
+              <option value="1">★ and up</option>
+              <option value="2">★★ and up</option>
+              <option value="3">★★★ and up</option>
+              <option value="4">★★★★ and up</option>
+              <option value="5">★★★★★</option>
+            </select>
+            <select id="filter-label">
+              <option value="">Any label</option>
+              <option value="Red">Red</option>
+              <option value="Yellow">Yellow</option>
+              <option value="Green">Green</option>
+              <option value="Blue">Blue</option>
+              <option value="Purple">Purple</option>
+              <option value="none">No label</option>
+            </select>
+          </label>
+        </div>
+        <div class="tools right">
+          <span id="status" class="status"></span>
+          <button id="export-xmp" title="Download XMP sidecars for every tagged image">Export XMP</button>
+          <button id="client-window" title="Open a window for a second screen that shows only the photo">Client window</button>
+          <button id="present" class="primary" title="Full screen (F)">Present</button>
+          <button id="open-settings" class="icon" title="Settings" aria-label="Settings">⚙</button>
+        </div>
+      </header>
+      <div class="summary">
+        <span id="summary-line"></span>
+        <span id="summary-note" class="muted"></span>
+        <span id="filter-note" class="muted"></span>
+        <span class="spacer"></span>
+        <button id="select-all" class="link">Select all</button>
+        <button id="clear-selection" class="link">Clear selection</button>
+      </div>
+      <main id="grid" role="listbox" aria-multiselectable="true" aria-label="Images"></main>
+      <footer id="selbar" hidden>
+        <span id="sel-count"></span>
+        <span id="sel-stars"></span>
+        <span class="labels">
+          <button data-label="Red" class="swatch c-red" aria-label="Red"></button>
+          <button data-label="Yellow" class="swatch c-yellow" aria-label="Yellow"></button>
+          <button data-label="Green" class="swatch c-green" aria-label="Green"></button>
+          <button data-label="Blue" class="swatch c-blue" aria-label="Blue"></button>
+          <button data-label="Purple" class="swatch c-purple" aria-label="Purple"></button>
+        </span>
+        <button data-clear-tags class="link">Clear tags</button>
+      </footer>
+    </div>
+
+    <section id="loupe" hidden>
+      <div class="loupe-bar">
+        <button id="loupe-close" aria-label="Back to grid">← Grid</button>
+        <span id="loupe-title"></span>
+        <span id="loupe-pos" class="muted"></span>
+        <span class="spacer"></span>
+        <span id="loupe-cam" class="muted"></span>
+        <button id="loupe-present" class="primary">Present</button>
+      </div>
+      <div id="loupe-stage">
+        <button id="loupe-prev" class="nav" aria-label="Previous">‹</button>
+        <img id="loupe-img" alt="" />
+        <button id="loupe-next" class="nav" aria-label="Next">›</button>
+        <div class="present-info">
+          <span id="present-caption"></span><span id="present-stars"></span><span id="present-dot" class="label-dot"></span>
+        </div>
+        <button id="present-exit" aria-label="Leave full screen">✕</button>
+      </div>
+      <div class="loupe-tools">
+        <div id="loupe-frames" class="frames" title="Bracket frames (↑ ↓)"></div>
+        <span class="spacer"></span>
+        <span id="loupe-stars"></span>
+        <span class="labels">
+          <button data-label="Red" class="swatch c-red" aria-label="Red"></button>
+          <button data-label="Yellow" class="swatch c-yellow" aria-label="Yellow"></button>
+          <button data-label="Green" class="swatch c-green" aria-label="Green"></button>
+          <button data-label="Blue" class="swatch c-blue" aria-label="Blue"></button>
+          <button data-label="Purple" class="swatch c-purple" aria-label="Purple"></button>
+        </span>
+      </div>
+    </section>
+
+    <dialog id="settings">
+      <h2>Settings</h2>
+      <label class="check">
+        <input type="checkbox" id="embed-jpeg" />
+        Write tags into JPEG files that have no RAW
+      </label>
+      <p class="note">
+        Lightroom reads XMP sidecars only for RAW files. For JPEG-only shots the rating and label must be
+        stored inside the JPEG; ClientView changes only the XMP block and leaves the image data untouched.
+        RAW files are never modified: their tags go in a <code>.xmp</code> sidecar next to them.
+      </p>
+      <h3>Keyboard</h3>
+      <ul class="keys">
+        <li><kbd>1</kbd>–<kbd>5</kbd> stars · <kbd>0</kbd> no stars</li>
+        <li><kbd>6</kbd> red · <kbd>7</kbd> yellow · <kbd>8</kbd> green · <kbd>9</kbd> blue</li>
+        <li>Arrows move · <kbd>Shift</kbd>+arrows extend · <kbd>Enter</kbd>/<kbd>Space</kbd> select · <kbd>Ctrl/⌘</kbd>+<kbd>A</kbd> all · <kbd>Esc</kbd> clear</li>
+        <li><kbd>L</kbd> or double-click: large view · <kbd>↑</kbd><kbd>↓</kbd> bracket frames · <kbd>F</kbd> present</li>
+      </ul>
+      <div class="dialog-actions"><button id="close-settings" class="primary">Done</button></div>
+    </dialog>
+
+    <div id="loading" hidden><div class="spinner"></div><span id="loading-msg"></span></div>
+    <div id="toast" role="status" hidden></div>
+    <input id="file-input" type="file" multiple hidden />
+    <input id="dir-input" type="file" webkitdirectory multiple hidden />
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
