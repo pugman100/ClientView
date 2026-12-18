@@ -47,6 +47,9 @@ kbd { background: var(--panel-2); border: 1px solid var(--line); border-radius: 
 #card-name { color: var(--muted); font-weight: 500; }
 .welcome-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0; }
 .welcome-actions button { min-height: 44px; padding: 8px 18px; }
+.welcome-actions #reopen { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.25; padding: 6px 16px; }
+.reopen-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.reopen-name { font-weight: 500; }
 .tips { color: var(--muted); line-height: 1.8; padding-left: 18px; }
 
 /* Top bar */
@@ -69,6 +72,19 @@ kbd { background: var(--panel-2); border: 1px solid var(--line); border-radius: 
   border-bottom: 1px solid var(--line);
 }
 #summary-line { font-weight: 600; }
+.rangebar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+}
+#sessions { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+#sessions:empty { display: none; }
+.chip { border-radius: 16px; padding: 4px 12px; min-height: 30px; font-size: 13px; }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+input[type='datetime-local'] {
+  font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: 6px; padding: 4px 8px; min-height: 34px; color-scheme: dark;
+}
+.when { font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* Grid */
 #grid {

@@ -17,6 +17,11 @@ export type PhotoStack = Stack<Photo>;
 export interface Filter {
   minRating: number;
   label: ColorLabel | 'none' | null;
+  /** Capture time range (camera clock, see timerange.ts), inclusive. */
+  from: number | null;
+  to: number | null;
+  /** "Show only these": a fixed set of stack ids. */
+  onlyIds: Set<string> | null;
 }
 
 export interface AppState {
@@ -48,7 +53,7 @@ export const state: AppState = {
   selection: new Set(),
   anchor: null,
   focus: null,
-  filter: { minRating: 0, label: null },
+  filter: { minRating: 0, label: null, from: null, to: null, onlyIds: null },
   embedInJpeg: localStorage.getItem('cv.embedInJpeg') !== 'false',
 };
 

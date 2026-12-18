@@ -90,6 +90,13 @@
         <button id="select-all" class="link">Select all</button>
         <button id="clear-selection" class="link">Clear selection</button>
       </div>
+      <div class="rangebar">
+        <span id="jobs-label" class="muted">Jobs</span>
+        <span id="sessions"></span>
+        <label class="field">From <input type="datetime-local" step="1" id="range-from" /></label>
+        <label class="field">To <input type="datetime-local" step="1" id="range-to" /></label>
+        <button id="range-reset" class="link" hidden>Show all</button>
+      </div>
       <main id="grid" role="listbox" aria-multiselectable="true" aria-label="Images"></main>
       <footer id="selbar" hidden>
         <span id="sel-count"></span>
@@ -102,6 +109,7 @@
           <button data-label="Purple" class="swatch c-purple" aria-label="Purple"></button>
         </span>
         <button data-clear-tags class="link">Clear tags</button>
+        <button id="show-only-selected" title="Hide everything else, e.g. to show the client only these">Show only these</button>
       </footer>
     </div>
 
