@@ -3,7 +3,7 @@
  * RAWs use their embedded JPEG preview; JPEGs are decoded directly.
  */
 import { Shot, extOf } from './files';
-import { findPreviews, jpegOrientation } from './rawpreview';
+import { choosePreview, findPreviews, jpegOrientation } from './rawpreview';
 import { blobSource } from './tiff';
 
 const BROWSER_IMAGE = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'heic', 'heif', 'hif']);
@@ -14,8 +14,11 @@ interface Source {
   rotate: number;
 }
 
-/** The best displayable source for a shot. */
-async function displaySource(shot: Shot, orientation: number | null): Promise<Source | null> {
+const THUMB_MIN_SIDE = 600;
+const LARGE_MIN_SIDE = 1900;
+
+/** The best displayable source for a shot, at least `minSide` pixels where possible. */
+async function displaySource(shot: Shot, orientation: number | null, minSide: number): Promise<Source | null> {
   if (shot.image && BROWSER_IMAGE.has(extOf(shot.image.name))) {
     // Browsers honour the EXIF orientation of a JPEG themselves.
     return { blob: await shot.image.getFile(), rotate: 1 };
@@ -23,7 +26,8 @@ async function displaySource(shot: Shot, orientation: number | null): Promise<So
   const f = shot.raw ?? shot.image;
   if (!f) return null;
   const file = await f.getFile();
-  const [best] = await findPreviews(blobSource(file));
+  // Only the RAW's header and the chosen preview are read from the card, never the whole file.
+  const best = choosePreview(await findPreviews(blobSource(file)), minSide);
   if (!best) return null;
   const blob = file.slice(best.offset, best.offset + best.length, 'image/jpeg');
   const head = new Uint8Array(await blob.slice(0, 128 * 1024).arrayBuffer());
@@ -51,8 +55,29 @@ async function decode(blob: Blob): Promise<ImageBitmap | HTMLImageElement> {
   }
 }
 
+/**
+ * Decoding a large JPEG takes width x height x 4 bytes of memory (180 MB for 45 MP).
+ * Several at once can make iPhone Safari reload the page, so big images are decoded
+ * one at a time.
+ */
+const HEAVY_BYTES = 3 * 1024 * 1024;
+let heavyLock: Promise<void> = Promise.resolve();
+
+function withHeavyLock<T>(fn: () => Promise<T>): Promise<T> {
+  const run = heavyLock.then(fn, fn);
+  heavyLock = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
 /** Draw `src` into a canvas no larger than maxSize, applying EXIF orientation `o`. */
-async function render(src: Source, maxSize: number): Promise<Blob> {
+function render(src: Source, maxSize: number): Promise<Blob> {
+  return src.blob.size > HEAVY_BYTES ? withHeavyLock(() => renderNow(src, maxSize)) : renderNow(src, maxSize);
+}
+
+async function renderNow(src: Source, maxSize: number): Promise<Blob> {
   const img = await decode(src.blob);
   const w0 = 'naturalWidth' in img ? img.naturalWidth : img.width;
   const h0 = 'naturalHeight' in img ? img.naturalHeight : img.height;
@@ -78,9 +103,12 @@ async function render(src: Source, maxSize: number): Promise<Blob> {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, 0, 0, w, h);
   if ('close' in img) img.close();
-  return new Promise((resolve, reject) =>
+  const out = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('encode failed'))), 'image/jpeg', 0.85),
   );
+  // Free the canvas memory now rather than at the next garbage collection (matters on iOS).
+  canvas.width = canvas.height = 0;
+  return out;
 }
 
 // --- a small concurrency-limited queue, newest requests first -------------------------
@@ -117,7 +145,7 @@ export function thumbnailUrl(shot: Shot, orientation: number | null): Promise<st
   if (!p) {
     p = enqueue(async () => {
       try {
-        const src = await displaySource(shot, orientation);
+        const src = await displaySource(shot, orientation, THUMB_MIN_SIDE);
         if (!src) return null;
         return URL.createObjectURL(await render(src, THUMB_SIZE));
       } catch (e) {
@@ -143,7 +171,7 @@ export function largePreview(shot: Shot, orientation: number | null): Promise<Bl
   }
   p = (async () => {
     try {
-      const src = await displaySource(shot, orientation);
+      const src = await displaySource(shot, orientation, LARGE_MIN_SIDE);
       if (!src) return null;
       return await render(src, 2560);
     } catch (e) {
